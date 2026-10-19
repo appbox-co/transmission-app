@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-set -x
 
 declare -p | grep -Ev '^declare -[[:alpha:]]*r' > /container.env
 
@@ -61,7 +60,7 @@ if [ ! -f /etc/app_configured ]; then
         cp /torrents/config/transmission/settings.json /torrents/config/transmission/settings.json.backup
     fi
 
-    cp /sources/settings.json /torrents/config/transmission/settings.json
+    [ -f /torrents/config/transmission/settings.json ] || cp /sources/settings.json /torrents/config/transmission/settings.json
     sed -i "s/TR_USER/${USERNAME}/g" /torrents/config/transmission/settings.json
     sed -i "s/TR_PASS/${PASSWORD}/g" /torrents/config/transmission/settings.json
     sed -i "s/TR_PORT/${LISTENING_PORT}/g" /torrents/config/transmission/settings.json
