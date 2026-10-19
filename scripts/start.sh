@@ -71,12 +71,20 @@ ls -d /torrents/* | grep -v home | xargs -d "\n" chown -R transmission:transmiss
 
 ###########################[ MARK INSTALLED ]###############################
 
+# The callback is only marked pending here and sent in the background, so
+# Transmission starts whatever the API answers. A blocking retry loop used to
+# keep supervisord from ever starting once the API rejected the callback (401
+# when the platform has already called back or the token was cleared).
 if [ ! -f /etc/app_configured ]; then
     touch /etc/app_configured
-    until [[ $(curl -i -H "Accept: application/json" -H "Content-Type:application/json" -X POST "https://api.cylo.io/v1/apps/installed/${INSTANCE_ID}" | grep '200') ]]
-    do
-        sleep 5
-    done
+    touch /etc/appbox_callback_pending
+fi
+
+if [ -f /etc/appbox_callback_pending ]; then
+    (
+        /scripts/appbox-installed-callback
+        rm -f /etc/appbox_callback_pending
+    ) &
 fi
 
 exec /usr/bin/supervisord -n -c /etc/supervisord.conf
