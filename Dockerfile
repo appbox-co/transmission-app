@@ -1,41 +1,42 @@
-FROM ubuntu
-USER root
+FROM ubuntu:noble
 
-RUN adduser --system --disabled-password --home /home/transmission --shell /sbin/nologin --group --uid 1000 transmission
+ARG DEBIAN_FRONTEND=noninteractive
+ARG TRANSMISSION_VERSION=4.1.2+dfsg1-0build1~ubuntu24.04
 
-RUN apt update && \
+ADD sources /sources
+ADD scripts /scripts
+
+RUN usermod -l transmission -d /home/transmission -s /sbin/nologin ubuntu && \
+    groupmod -n transmission ubuntu && \
+    apt update && \
     apt install -y software-properties-common && \
-    add-apt-repository -y ppa:transmissionbt/ppa && \
+    add-apt-repository -y ppa:ubuntuhandbook1/transmission && \
+    add-apt-repository -y universe && \
+    add-apt-repository -y multiverse && \
     apt update && \
     apt install -y \
-    transmission-cli \
-    transmission-daemon \
-    transmission-common \
+    openssl curl ca-certificates \
+    transmission-cli=${TRANSMISSION_VERSION} \
+    transmission-daemon=${TRANSMISSION_VERSION} \
+    transmission-common=${TRANSMISSION_VERSION} \
     rar \
     unrar \
     zip \
     unzip \
     libcap2-bin \
+    cron \
+    jq \
+    supervisor \
     wget \
     git \
     curl && \
-    wget https://github.com/Secretmapper/combustion/archive/release.zip && \
-    unzip release.zip -d /opt/transmission-ui/ && \
-    rm release.zip && \
-    wget https://github.com/ronggang/twc-release/raw/master/src.tar.gz && \
-    mkdir /opt/transmission-ui/transmission-web-control && \
-    tar -xvf src.tar.gz -C /opt/transmission-ui/transmission-web-control/ && \
-    rm src.tar.gz && \
-    git clone git://github.com/endor/kettu.git /opt/transmission-ui/kettu
-
-RUN setcap cap_net_bind_service=+ep /usr/bin/transmission-daemon
-ADD sources /sources
-ADD sources/supervisord.conf /etc/supervisord.conf
-ADD scripts/start.sh /scripts/start.sh
-RUN chmod -R +x /scripts
-
-RUN apt remove -y git software-properties-common && apt autoremove -y
-RUN rm -rf /var/lib/apt/lists/*
+    cp /sources/supervisord.conf /etc/supervisord.conf && \
+    chmod -R +x /scripts && \
+    setcap cap_net_bind_service=+ep /usr/bin/transmission-daemon && \
+    echo "* * * * * bash -c '. /container.env; /scripts/transcheck >>/tmp/transcheck 2>&1'" | crontab && \
+    apt remove -y git software-properties-common && \
+    apt autoremove -y && \
+    rm -rf /var/lib/apt/lists/*
 
 EXPOSE 80
 
