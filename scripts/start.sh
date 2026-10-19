@@ -76,8 +76,8 @@ ls -d /torrents/* | grep -v home | xargs -d "\n" chown -R transmission:transmiss
 # keep supervisord from ever starting once the API rejected the callback (401
 # when the platform has already called back or the token was cleared).
 if [ ! -f /etc/app_configured ]; then
-    touch /etc/app_configured
     touch /etc/appbox_callback_pending
+    touch /etc/app_configured
 fi
 
 if [ -f /etc/appbox_callback_pending ]; then
