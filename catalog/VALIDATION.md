@@ -23,7 +23,7 @@ Interface page with them.
 `release/release-gate.py` passed:
 
 - port mapping validation and settings preservation helpers;
-- fresh install and restart: Transmission 4.1.5 over RPC, web interface,
+- fresh install and restart: Transmission 4.1.5 over RPC on the web port,
   peer TCP, a DHT answer through the forwarded UDP port, and exactly one
   installed callback;
 - upgrade from the published 4.1.2-1 image with a new peer port, reversed
