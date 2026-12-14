@@ -1,7 +1,7 @@
 FROM ubuntu:noble
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG TRANSMISSION_VERSION=4.1.2+dfsg1-0build1~ubuntu24.04
+ARG TRANSMISSION_VERSION=4.1.5-0build1~ubuntu24.04
 
 ADD sources /sources
 ADD scripts /scripts
@@ -15,7 +15,7 @@ RUN usermod -l transmission -d /home/transmission -s /sbin/nologin ubuntu && \
     add-apt-repository -y multiverse && \
     apt update && \
     apt install -y \
-    openssl curl ca-certificates \
+    openssl curl ca-certificates python3 \
     transmission-cli=${TRANSMISSION_VERSION} \
     transmission-daemon=${TRANSMISSION_VERSION} \
     transmission-common=${TRANSMISSION_VERSION} \
@@ -40,4 +40,5 @@ RUN usermod -l transmission -d /home/transmission -s /sbin/nologin ubuntu && \
 
 EXPOSE 80
 
-CMD [ "/scripts/start.sh" ]
+# select-peer-port.py reads APPBOX_PORTS, sets the peer port and execs start.sh.
+CMD [ "python3", "/scripts/select-peer-port.py" ]

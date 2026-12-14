@@ -4,9 +4,8 @@ app:
   description: Transmission BitTorrent client.
 image:
   name: repo.cylo.net/transmission
-  version: 4.1.2-1
-  tag: 4.1.2-1
-  digest: repo.cylo.net/transmission@sha256:6f366e613e04b2999cb1ecb0ad41838dc625743e8b0f3cb998fa75f429476644
+  version: 4.1.5
+  tag: 4.1.5
 container:
   memory: 0
   memory_swap: 0
@@ -26,3 +25,13 @@ ports:
     dynamic: 0
   combined:
     dynamic: 1
+custom_fields:
+  PASSWORD:
+    display_name: Password
+    type: complexPassword
+    template_type: password
+    required: true
+    sensitive: true
+    revealable: true
+    params:
+      showOnInstalled: true

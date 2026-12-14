@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Exercise fresh/restart/upgrade and forwarded TCP/UDP, then check tag absence."""
+"""Exercise fresh/restart/upgrade, forwarded TCP/UDP and the installed callback,
+then check tag absence."""
 import importlib.util
 import json
 from pathlib import Path
@@ -13,16 +14,21 @@ import urllib.request
 import uuid
 
 
-def module(filename):
-    spec = importlib.util.spec_from_file_location('release_helper', Path(__file__).with_name(filename))
+def module(path):
+    spec = importlib.util.spec_from_file_location('release_helper', Path(__file__).resolve().parent.parent / path)
     result = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(result)
     return result
 
 
-registry = module('registry-check.py')
-selector = module('select-peer-port.py')
+registry = module('release/registry-check.py')
+selector = module('scripts/select-peer-port.py')
 PREFIX = 'transmission-port-test-' + uuid.uuid4().hex[:12]
+NEW_VERSION = '4.1.5'
+OLD_VERSION = '4.1.2'
+# A magnet with no peers: it only has to survive the upgrade in the resume files.
+TEST_HASH = 'c0ffee' + uuid.uuid4().hex[:34]
+CALLBACK = 'https://api.cylo.net/v1/apps/installed/transmission-catalogue-test'
 containers = []
 
 
@@ -94,10 +100,13 @@ def start(name, image, ports, stub, combined, upgraded=False):
     docker(*args, image)
 
 
-def rpc(web):
+def rpc(web, method='session-get', arguments=None):
     import base64
+    body = {'method': method}
+    if arguments is not None:
+        body['arguments'] = arguments
     request = urllib.request.Request(f'http://127.0.0.1:{web}/transmission/rpc',
-        data=b'{"method":"session-get"}', headers={
+        data=json.dumps(body).encode(), headers={
             'Content-Type': 'application/json',
             'Authorization': 'Basic ' + base64.b64encode(b'porttest:porttest-local-only').decode()})
     try:
@@ -113,7 +122,7 @@ def rpc(web):
     return payload['arguments']
 
 
-def verify(name, ports, combined, preserved=False):
+def verify(name, ports, combined, version, preserved=False, callback=False):
     peer, web = ports
     bindings = json.loads(docker('inspect', '--format', '{{json .HostConfig.PortBindings}}', name))
     expected = {f'{peer}/tcp', '80/tcp'} | ({f'{peer}/udp'} if combined else set())
@@ -124,9 +133,17 @@ def verify(name, ports, combined, preserved=False):
             config = rpc(web)
             assert config['peer-port'] == peer and config['peer-port-random-on-start'] is False, config
             assert config['dht-enabled'] and config['utp-enabled']
+            assert config['version'].split()[0] == version, config['version']
             if preserved:
                 assert config['speed-limit-down'] == 731, config
                 assert docker('exec', name, 'cat', '/torrents/catalogue-test-marker') == 'preserved'
+                torrents = rpc(web, 'torrent-get', {'fields': ['hashString']})['torrents']
+                assert TEST_HASH in [t['hashString'] for t in torrents], torrents
+            if callback:
+                # The callback runs in the background after supervisord starts.
+                docker('exec', name, 'test', '!', '-e', '/etc/appbox_callback_pending')
+                calls = docker('exec', name, 'cat', '/tmp/appbox-callback-stub.log').splitlines()
+                assert sum(CALLBACK in call for call in calls) == 1, calls
             with socket.create_connection(('127.0.0.1', peer), timeout=2):
                 pass
             if combined:
@@ -143,7 +160,10 @@ def verify(name, ports, combined, preserved=False):
             if time.monotonic() >= deadline:
                 raise
             time.sleep(1)
-    print(f'PASS {name}: RPC settings, web and peer TCP' + ('; forwarded UDP DHT answered' if combined else ''), flush=True)
+    print(f'PASS {name}: Transmission {version}, RPC settings, web and peer TCP'
+          + ('; forwarded UDP DHT answered' if combined else '')
+          + ('; settings and torrents kept' if preserved else '')
+          + ('; installed callback sent once' if callback else ''), flush=True)
 
 
 def main(image):
@@ -155,7 +175,21 @@ def main(image):
         stub = Path(directory)
         stub.chmod(0o755)
         curl = stub / 'curl'
-        curl.write_text('#!/bin/sh\nprintf "HTTP/1.1 200 OK\\r\\n\\r\\n"\n')
+        # Answer only the Appbox installed callback; local RPC calls from
+        # transcheck go to the real curl. 4.1.2-1 greps the response for 200,
+        # 4.1.5 reads the status from -w '%{http_code}'.
+        curl.write_text('''#!/bin/sh
+case "$*" in
+*api.cylo.io/v1/apps/installed/*|*api.cylo.net/v1/apps/installed/*)
+    printf '%s\\n' "$*" >> /tmp/appbox-callback-stub.log
+    for arg in "$@"; do
+        [ "$arg" = '%{http_code}' ] && { printf 200; exit 0; }
+    done
+    printf 'HTTP/1.1 200 OK\\r\\n\\r\\n'
+    exit 0 ;;
+esac
+exec /usr/bin/curl "$@"
+''')
         curl.chmod(0o755)
         docker('network', 'create', PREFIX)
         docker('volume', 'create', PREFIX)
@@ -163,9 +197,9 @@ def main(image):
             fresh = PREFIX + '-fresh'
             ports = free_ports()
             start(fresh, image, ports, stub, True)
-            verify(fresh, ports, True)
+            verify(fresh, ports, True, NEW_VERSION, callback=True)
             docker('restart', fresh)
-            verify(fresh, ports, True)
+            verify(fresh, ports, True, NEW_VERSION, callback=True)
             docker('rm', '-f', fresh)
             containers.remove(fresh)
             # Reset the disposable volume before creating a genuine old install.
@@ -173,8 +207,9 @@ def main(image):
             docker('volume', 'create', PREFIX)
             old = PREFIX + '-old'
             old_ports = free_ports()
-            start(old, registry.PREVIOUS, old_ports, stub, False)
-            verify(old, old_ports, False)
+            start(old, registry.PREVIOUS, old_ports, stub, True)
+            verify(old, old_ports, True, OLD_VERSION)
+            rpc(old_ports[1], 'torrent-add', {'filename': 'magnet:?xt=urn:btih:' + TEST_HASH, 'paused': True})
             docker('exec', old, 'supervisorctl', 'stop', 'transmission')
             code = "import json,pathlib;p=pathlib.Path('/torrents/config/transmission/settings.json');c=json.loads(p.read_text());c['speed-limit-down']=731;p.write_text(json.dumps(c));pathlib.Path('/torrents/catalogue-test-marker').write_text('preserved')"
             docker('exec', old, 'python3', '-c', code)
@@ -184,9 +219,9 @@ def main(image):
             upgraded = PREFIX + '-upgraded'
             new_ports = [free_ports()[0], old_ports[1]]
             start(upgraded, image, new_ports, stub, True, upgraded=True)
-            verify(upgraded, new_ports, True, preserved=True)
+            verify(upgraded, new_ports, True, NEW_VERSION, preserved=True, callback=True)
             docker('restart', upgraded)
-            verify(upgraded, new_ports, True, preserved=True)
+            verify(upgraded, new_ports, True, NEW_VERSION, preserved=True, callback=True)
         finally:
             for name in containers:
                 docker('rm', '-f', name, check=False)
