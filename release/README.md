@@ -15,6 +15,12 @@ still `TR_PASS`, in plain text or as Transmission's salted hash, to `PASSWORD`.
 It leaves any other existing settings alone, and the start stops if the login
 cannot be set.
 
+Not repaired: installs where `sed` stored a mangled password (a password with
+`&` but no `/`) or left invalid JSON (a password with `"`). None of the stored
+passwords had these on 2026-12-14. A password that starts with `{` does not
+work either, because Transmission takes it for a stored hash; none of the
+stored passwords start with `{`.
+
 Compared with the published 4.1.2-1 image, 4.1.5 (and so 4.1.5-1):
 
 - updates Transmission to 4.1.5, the upstream security and bugfix release;

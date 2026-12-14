@@ -256,7 +256,9 @@ exec /usr/bin/curl "$@"
             rpc(old_ports[1], 'torrent-add', {'filename': 'magnet:?xt=urn:btih:' + TEST_HASH, 'paused': True},
                 password='TR_PASS')
             docker('exec', old, 'supervisorctl', 'stop', 'transmission')
-            assert filler.is_placeholder(stored_password(old)), 'hash of TR_PASS not recognised'
+            # Transmission has saved its salted hash of TR_PASS, the state of the live installs.
+            old_hash = stored_password(old)
+            assert old_hash.startswith('{') and filler.is_placeholder(old_hash), 'hash of TR_PASS not recognised'
             code = "import json,pathlib;p=pathlib.Path('/torrents/config/transmission/settings.json');c=json.loads(p.read_text());c['speed-limit-down']=731;p.write_text(json.dumps(c));pathlib.Path('/torrents/catalogue-test-marker').write_text('preserved')"
             docker('exec', old, 'python3', '-c', code)
             docker('stop', old)
