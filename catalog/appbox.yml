@@ -1,0 +1,28 @@
+app:
+  display_name: Transmission
+  publisher: Transmission Project
+  description: Transmission BitTorrent client.
+image:
+  name: repo.cylo.net/transmission
+  version: 4.1.2-1
+  tag: 4.1.2-1
+  digest: repo.cylo.net/transmission@sha256:6f366e613e04b2999cb1ecb0ad41838dc625743e8b0f3cb998fa75f429476644
+container:
+  memory: 0
+  memory_swap: 0
+  memory_reservation: 0
+  cpus: 0
+  pids_limit: 0
+  init: true
+behavior:
+  app_slots: 1
+  expect_callback: false
+  callback_requires_auth: false
+  can_update: true
+  allow_downgrade: true
+ports:
+  tcp:
+    range: "80"
+    dynamic: 0
+  combined:
+    dynamic: 1
