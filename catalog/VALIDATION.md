@@ -42,3 +42,33 @@ Catalogue: cylo-api `migrations/20261214_transmission_4_1_5.sql` (admin-only
 row copied from 4.1.2-1, version 1337) and
 `migrations/20261214_transmission_4_1_5_publish.sql` (default). Existing
 instances receive this release only through the normal Appbox update flow.
+
+# Transmission 4.1.5-1 validation
+
+Validated 2026-12-14 on the dedicated amd64 builder.
+
+- Build source: pushed commit `c81b9e4442fe89c2b5d09e45c908c80e2f5137dc`.
+- Archive SHA256: `dbb090042da9bccbb776597fd50b66f2f368a22864e0f3957fad245507a0c2a7`.
+- Published image: `repo.cylo.net/transmission:4.1.5-1`.
+- Registry index digest: `sha256:580dec4b4d9c495212b42035933e5db30c0ef3e9f6e0075f463bb8515edbfbc0`.
+- amd64 manifest: `sha256:ffe7e657fb057addab356500bd48b81fbddee368095d7bbc2e3a01b8c55c38cf`.
+- The registry reported the tag absent before the build and immediately before the push.
+
+`release/release-gate.py` passed with the password `Pa/ss&w"o'rd$\9-x`:
+
+- the settings fill, against the template, plain and snake_case `TR_PASS`
+  and a missing password;
+- fresh install and restart: the password logs in and `TR_PASS` is refused;
+  Transmission's saved hash of the password is not taken for `TR_PASS`, and a
+  file holding it is left alone;
+- the published 4.1.5 image with the same password: `TR_PASS` logs in, the
+  password is refused, and the saved hash is recognised as `TR_PASS`;
+- upgrade to 4.1.5-1: the password logs in, `TR_PASS` is refused, the
+  settings change and a torrent survive, one installed callback is sent,
+  and all of it holds after a restart; ports and DHT as for 4.1.5.
+
+`tests/test-installed-callback.sh`: 18 checks passed. The builder's job
+containers, volume, network, images and build directory were removed.
+
+Catalogue: cylo-api `migrations/20261214_transmission_4_1_5_1.sql` and
+`migrations/20261214_transmission_4_1_5_1_publish.sql`.
