@@ -4,8 +4,8 @@ app:
   description: Transmission BitTorrent client.
 image:
   name: repo.cylo.net/transmission
-  version: 4.1.5
-  tag: 4.1.5
+  version: 4.1.5-1
+  tag: 4.1.5-1
 container:
   memory: 0
   memory_swap: 0

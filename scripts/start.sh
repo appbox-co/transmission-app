@@ -61,9 +61,8 @@ if [ ! -f /etc/app_configured ]; then
     fi
 
     [ -f /torrents/config/transmission/settings.json ] || cp /sources/settings.json /torrents/config/transmission/settings.json
-    sed -i "s/TR_USER/${USERNAME}/g" /torrents/config/transmission/settings.json
-    sed -i "s/TR_PASS/${PASSWORD}/g" /torrents/config/transmission/settings.json
-    sed -i "s/TR_PORT/${LISTENING_PORT}/g" /torrents/config/transmission/settings.json
+    # Fails closed: a start that cannot set the login never runs Transmission.
+    python3 /scripts/fill-settings.py /torrents/config/transmission/settings.json || exit 1
 fi
 
 ls -d /torrents/* | grep -v home | xargs -d "\n" chown -R transmission:transmission
@@ -71,9 +70,10 @@ ls -d /torrents/* | grep -v home | xargs -d "\n" chown -R transmission:transmiss
 ###########################[ MARK INSTALLED ]###############################
 
 # The callback is only marked pending here and sent in the background, so
-# Transmission starts whatever the API answers. A blocking retry loop used to
-# keep supervisord from ever starting once the API rejected the callback (401
-# when the platform has already called back or the token was cleared).
+# Transmission starts whatever the API answers. The old blocking loop held
+# supervisord back while the API was unreachable. Transmission has
+# expect_callback = 0, so Appbox confirms the install itself and this call is
+# normally answered 401; that is expected.
 if [ ! -f /etc/app_configured ]; then
     touch /etc/appbox_callback_pending
     touch /etc/app_configured

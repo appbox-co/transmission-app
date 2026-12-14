@@ -3,9 +3,9 @@
 import subprocess
 import sys
 
-EXPECTED = 'repo.cylo.net/transmission:4.1.5'
-# The published 4.1.2-1 image (app_versions 1337), the default this release replaces.
-PREVIOUS = 'repo.cylo.net/transmission@sha256:6f366e613e04b2999cb1ecb0ad41838dc625743e8b0f3cb998fa75f429476644'
+EXPECTED = 'repo.cylo.net/transmission:4.1.5-1'
+# The published 4.1.5 image (app_versions 1746), the default this release replaces.
+PREVIOUS = 'repo.cylo.net/transmission@sha256:d91f68ab49bcdb27b36debc3d632f1db38d128046676a7ff5ee85b059297e21d'
 
 
 def require_absent(image):
