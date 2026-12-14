@@ -27,7 +27,7 @@ PREFIX = 'transmission-port-test-' + uuid.uuid4().hex[:12]
 NEW_VERSION = '4.1.5'
 OLD_VERSION = '4.1.2'
 # A magnet with no peers: it only has to survive the upgrade in the resume files.
-TEST_HASH = 'c0ffee' + uuid.uuid4().hex[:34]
+TEST_HASH = (uuid.uuid4().hex + uuid.uuid4().hex)[:40]
 CALLBACK = 'https://api.cylo.net/v1/apps/installed/transmission-catalogue-test'
 containers = []
 
